@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Credentials and signing material
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.der
+*private*
+credentials.json
+
+# Generated evidence
+reports/
+artifacts/
+archives/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan

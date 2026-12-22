@@ -1,0 +1,70 @@
+name: Security Authority Validation
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security-validation:
+    name: security-validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout security authority
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Verify execution environment
+        run: |
+          python3 --version
+          openssl version
+
+      - name: Validate JSON configuration
+        run: |
+          python3 -m json.tool policy/release_policy.json > /dev/null
+          python3 -m json.tool risk/exception.schema.json > /dev/null
+          python3 -m json.tool trust/approvers.json > /dev/null
+          python3 -m json.tool trust/approvers.schema.json > /dev/null
+
+      - name: Validate mandatory policy invariants
+        run: |
+          python3 -c 'from policy.evaluate import load_policy; load_policy()'
+          echo "PASS: Mandatory policy invariants"
+
+      - name: Validate default-deny trust registry
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from risk.strict_json import parse_json_document
+          from risk.trust_registry import validate_registry
+
+          registry = parse_json_document(
+              Path("trust/approvers.json").read_bytes()
+          )
+
+          validate_registry(registry)
+
+          if registry["approvers"]:
+              raise SystemExit(
+                  "BLOCK: Lab registry must remain default-deny"
+              )
+
+          print("PASS: Default-deny trust registry")
+          PY
+
+      - name: Execute security regression tests
+        shell: bash
+        run: |
+          mkdir -p reports
+          python3 -m unittest discover -v \
+            2>&1 | tee reports/security-tests.txt
